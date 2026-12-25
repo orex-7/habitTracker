@@ -15,27 +15,32 @@ vi.mock('@/lib/auth', () => ({
 const { upsertLog } = await import('@/app/(app)/logs/actions');
 
 /**
- * Teste de integração contra o SQLite local (dados do seed).
- * Cria um hábito próprio para não depender do seed e limpa ao final.
+ * Teste de integração contra o banco de dados configurado em DATABASE_URL.
+ * Só roda quando há um Postgres acessível (ex.: ambiente local com banco
+ * subido ou CI com serviço). Sem banco, o suite é ignorado.
  */
+const hasDatabase =
+  !!process.env.DATABASE_URL &&
+  /^postgres(ql)?:\/\//.test(process.env.DATABASE_URL);
+
 let habitId: string;
 let userId: string;
 
-beforeAll(async () => {
-  const user = await prisma.user.findFirstOrThrow();
-  userId = user.id;
-  const habit = await prisma.habit.create({
-    data: { userId, name: 'Teste Upsert', dailyTarget: 5, targetFrequency: 'daily' },
+describe.skipIf(!hasDatabase)('upsertLog (integração)', () => {
+  beforeAll(async () => {
+    const user = await prisma.user.findFirstOrThrow();
+    userId = user.id;
+    const habit = await prisma.habit.create({
+      data: { userId, name: 'Teste Upsert', dailyTarget: 5, targetFrequency: 'daily' },
+    });
+    habitId = habit.id;
   });
-  habitId = habit.id;
-});
 
-afterAll(async () => {
-  await prisma.habit.delete({ where: { id: habitId } }).catch(() => {});
-  await prisma.$disconnect();
-});
+  afterAll(async () => {
+    await prisma.habit.delete({ where: { id: habitId } }).catch(() => {});
+    await prisma.$disconnect();
+  });
 
-describe('upsertLog (integração)', () => {
   it('cria log com data normalizada e depois atualiza o mesmo dia', async () => {
     const day = '2026-02-10';
 

@@ -9,38 +9,78 @@ estilo "GitHub contributions" (grade semanas × dias, cor por progresso).
 - **Heatmap próprio** (SVG/divs, sem biblioteca de heatmap)
 - **Recharts** para gráficos auxiliares; **date-fns** (locale pt-BR) para datas
 - **Backend**: Route Handlers / Server Actions do próprio Next
-- **Prisma + SQLite** (dev; migrável para Postgres trocando o provider)
+- **Prisma** com **PostgreSQL** (produção/Vercel e dev) — migrations versionadas em `prisma/migrations`
 - **Auth.js (NextAuth) credentials** + **Zod** para validação
 - **Testes**: Vitest + Testing Library
 
 ## Pré-requisitos
 
 - Node.js >= 20
+- Um banco **PostgreSQL** (local via Docker, ou Vercel Postgres / Neon / Supabase)
 
 ## Bootstrap
 
 ```bash
 npm install
-cp .env.example .env          # ajuste AUTH_SECRET se quiser
-npx prisma db push            # cria o SQLite e aplica o schema
+cp .env.example .env          # ajuste DATABASE_URL e AUTH_SECRET
+npx prisma migrate deploy     # aplica as migrations no banco
 npm run db:seed               # dados de exemplo (3 hábitos, ~840 logs)
 npm run dev                   # http://localhost:3000
 ```
 
+Postgres local rápido via Docker:
+
+```bash
+docker run --name heatmap-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=heatmap -p 5432:5432 -d postgres:16
+# DATABASE_URL="postgresql://postgres:postgres@localhost:5432/heatmap"
+```
+
 ## Scripts
 
-| Comando             | Descrição                                  |
-| ------------------- | ------------------------------------------ |
-| `npm run dev`       | Servidor de desenvolvimento                |
-| `npm run build`     | Build de produção                          |
-| `npm run lint`      | ESLint (next lint)                         |
-| `npm run format`    | Prettier (write)                           |
-| `npm run typecheck` | `tsc --noEmit`                             |
-| `npm run test`      | Vitest                                     |
-| `npm run db:push`   | Sincroniza o schema Prisma com o SQLite    |
-| `npm run db:migrate`| Cria migração versionada                   |
-| `npm run db:seed`   | Popula dados de exemplo                    |
-| `npm run db:studio` | Prisma Studio                              |
+| Comando             | Descrição                                    |
+| ------------------- | -------------------------------------------- |
+| `npm run dev`       | Servidor de desenvolvimento                  |
+| `npm run build`     | Build de produção (roda `prisma generate`)   |
+| `npm run lint`      | ESLint (next lint)                           |
+| `npm run format`    | Prettier (write)                             |
+| `npm run typecheck` | `tsc --noEmit`                               |
+| `npm run test`      | Vitest                                       |
+| `npm run db:generate`| Gera o Prisma Client                        |
+| `npm run db:migrate`| Cria migração em dev                         |
+| `npm run db:deploy` | Aplica migrations (`prisma migrate deploy`)  |
+| `npm run db:seed`   | Popula dados de exemplo                      |
+| `npm run db:studio` | Prisma Studio                                |
+
+## Deploy na Vercel
+
+O app usa **PostgreSQL** (SQLite não persiste no filesystem efêmero da Vercel).
+
+1. **Crie um banco Postgres** — Neon (recomendado), Vercel Postgres ou
+   Supabase. No Neon, copie as **duas URLs** em Connection string:
+   - **pooled** (host com `-pooler`) → `DATABASE_URL`
+   - **direct** (host sem `-pooler`) → `DIRECT_URL`
+2. **Importe o repositório** na Vercel (framework detectado: Next.js).
+3. **Variáveis de ambiente** (Settings → Environment Variables), para Production
+   e Preview:
+   - `DATABASE_URL` — URL *pooled* (SSL, ex.: `?sslmode=require`)
+   - `DIRECT_URL` — URL *direta* (sem o `-pooler`), usada pelas migrations
+   - `AUTH_SECRET` — segredo forte: `openssl rand -base64 32`
+   - `AUTH_TRUST_HOST` — `true`
+4. **Aplique o schema**: rode uma vez de dentro do projeto (a Vercel não roda
+   migrations automaticamente). Com `DIRECT_URL` apontando para o banco:
+   ```bash
+   npm run db:deploy
+   ```
+   (ou configure o build como `prisma migrate deploy && next build`).
+5. **Seed opcional**: `npm run db:seed` contra o banco de produção (só se quiser
+   os dados de exemplo).
+6. **Deploy**. O build já roda `prisma generate`.
+
+Notas:
+- Conexões serverless: o app usa a URL *pooled* (`DATABASE_URL`) para não
+  esgotar conexões; as migrations usam `DIRECT_URL`.
+- O `prisma migrate deploy` é idempotente — pode rodar em cada deploy com
+  segurança.
 
 ## Estrutura
 
