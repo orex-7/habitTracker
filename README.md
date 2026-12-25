@@ -51,36 +51,46 @@ docker run --name heatmap-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=heatma
 | `npm run db:seed`   | Popula dados de exemplo                      |
 | `npm run db:studio` | Prisma Studio                                |
 
-## Deploy na Vercel
+## Deploy (Netlify)
 
-O app usa **PostgreSQL** (SQLite não persiste no filesystem efêmero da Vercel).
+O app usa **PostgreSQL** (SQLite não persiste no filesystem efêmero).
 
-1. **Crie um banco Postgres** — Neon (recomendado), Vercel Postgres ou
-   Supabase. No Neon, copie as **duas URLs** em Connection string:
+1. **Crie um banco Postgres** — Neon (recomendado), Supabase etc. No Neon,
+   copie as **duas URLs** em Connection string:
    - **pooled** (host com `-pooler`) → `DATABASE_URL`
    - **direct** (host sem `-pooler`) → `DIRECT_URL`
-2. **Importe o repositório** na Vercel (framework detectado: Next.js).
-3. **Variáveis de ambiente** (Settings → Environment Variables), para Production
-   e Preview:
+2. **Importe o repositório** no Netlify. O `netlify.toml` já define o build,
+   o `NODE_VERSION` e o plugin oficial do Next
+   (`@netlify/plugin-nextjs`).
+3. **Variáveis de ambiente** (Site configuration → Environment variables), para
+   Production e Deploy previews:
    - `DATABASE_URL` — URL *pooled* (SSL, ex.: `?sslmode=require`)
    - `DIRECT_URL` — URL *direta* (sem o `-pooler`), usada pelas migrations
    - `AUTH_SECRET` — segredo forte: `openssl rand -base64 32`
    - `AUTH_TRUST_HOST` — `true`
-4. **Aplique o schema**: rode uma vez de dentro do projeto (a Vercel não roda
-   migrations automaticamente). Com `DIRECT_URL` apontando para o banco:
+4. **Migrations**: o comando de build do `netlify.toml` já roda
+   `prisma migrate deploy` antes do `next build`, aplicando o schema
+   automaticamente em cada deploy (idempotente). Para aplicar manualmente
+   (ex.: primeira vez), com `DIRECT_URL` apontando para o banco:
    ```bash
    npm run db:deploy
    ```
-   (ou configure o build como `prisma migrate deploy && next build`).
 5. **Seed opcional**: `npm run db:seed` contra o banco de produção (só se quiser
    os dados de exemplo).
-6. **Deploy**. O build já roda `prisma generate`.
+6. **Deploy**. O build roda `prisma generate && prisma migrate deploy && next build`.
 
 Notas:
 - Conexões serverless: o app usa a URL *pooled* (`DATABASE_URL`) para não
   esgotar conexões; as migrations usam `DIRECT_URL`.
-- O `prisma migrate deploy` é idempotente — pode rodar em cada deploy com
-  segurança.
+- Se preferir não rodar migrations no build, remova `prisma migrate deploy` do
+  `netlify.toml` e aplique manualmente com `npm run db:deploy`.
+
+## Deploy (Vercel)
+
+Alternativa ao Netlify: as mesmas variáveis (`DATABASE_URL`, `DIRECT_URL`,
+`AUTH_SECRET`, `AUTH_TRUST_HOST`) em Settings → Environment Variables. A Vercel
+não roda migrations automaticamente — rode `npm run db:deploy` uma vez contra o
+banco de produção.
 
 ## Estrutura
 
