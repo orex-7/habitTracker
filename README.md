@@ -1,0 +1,130 @@
+# Heatmap de Hábitos
+
+Aplicação web para registrar hábitos diários e visualizá-los em um heatmap
+estilo "GitHub contributions" (grade semanas × dias, cor por progresso).
+
+## Stack
+
+- **Next.js (App Router)** + TypeScript + Tailwind CSS
+- **Heatmap próprio** (SVG/divs, sem biblioteca de heatmap)
+- **Recharts** para gráficos auxiliares; **date-fns** (locale pt-BR) para datas
+- **Backend**: Route Handlers / Server Actions do próprio Next
+- **Prisma + SQLite** (dev; migrável para Postgres trocando o provider)
+- **Auth.js (NextAuth) credentials** + **Zod** para validação
+- **Testes**: Vitest + Testing Library
+
+## Pré-requisitos
+
+- Node.js >= 20
+
+## Bootstrap
+
+```bash
+npm install
+cp .env.example .env          # ajuste AUTH_SECRET se quiser
+npx prisma db push            # cria o SQLite e aplica o schema
+npm run db:seed               # dados de exemplo (3 hábitos, ~840 logs)
+npm run dev                   # http://localhost:3000
+```
+
+## Scripts
+
+| Comando             | Descrição                                  |
+| ------------------- | ------------------------------------------ |
+| `npm run dev`       | Servidor de desenvolvimento                |
+| `npm run build`     | Build de produção                          |
+| `npm run lint`      | ESLint (next lint)                         |
+| `npm run format`    | Prettier (write)                           |
+| `npm run typecheck` | `tsc --noEmit`                             |
+| `npm run test`      | Vitest                                     |
+| `npm run db:push`   | Sincroniza o schema Prisma com o SQLite    |
+| `npm run db:migrate`| Cria migração versionada                   |
+| `npm run db:seed`   | Popula dados de exemplo                    |
+| `npm run db:studio` | Prisma Studio                              |
+
+## Estrutura
+
+```
+app/(auth)/login        login e registro (Auth.js)
+app/(app)/habits        lista e CRUD de hábitos
+app/(app)/habits/[id]   heatmap individual + estatísticas
+app/(app)/dashboard     heatmap agregado de todos os hábitos
+app/api/auth/[...nextauth]  handler do Auth.js
+components/heatmap      HabitHeatmap, HeatmapCell, HeatmapLegend, LogModal
+components/habits       HabitForm, HabitCard, HabitStats, MonthlyChart
+auth.ts / auth.config.ts    Auth.js (credenciais + config edge)
+middleware.ts           protege as rotas do app
+lib/db.ts               cliente Prisma (singleton)
+lib/dates.ts            helpers de data (dia local, semana, range 12 meses)
+lib/heatmap.ts          intensidade e agrupamento por semana
+lib/stats.ts            streaks, taxa de conclusão, série mensal
+lib/aggregate.ts        agregação de vários hábitos (dashboard)
+lib/schemas.ts          schemas Zod
+prisma/schema.prisma    modelo de dados
+prisma/seed.ts          seed de exemplo
+```
+
+O seed cria o usuário `demo@habitos.dev` / `demo12345` e 3 hábitos (Ler,
+Beber água, Meditar) com ~400 dias de logs variados.
+
+## Funcionalidades
+
+- **CRUD de hábitos** (criar, editar, arquivar/reativar, excluir).
+- **Registro diário** (booleano ou valor com meta; nota opcional).
+- **Heatmap** estilo GitHub por hábito e **agregado** (todos os hábitos), com
+  tooltip, legenda de intensidade, destaque do dia atual e clique para editar.
+- **Estatísticas**: streak atual, maior streak, taxa de conclusão, dias ativos e
+  gráfico de conclusão por mês (Recharts, carregado sob demanda).
+- **Mobile-first**: heatmap com rolagem horizontal e grids responsivos.
+- **Acessibilidade**: `aria-label` por dia (data + valor/meta), `aria-current`
+  no dia atual, foco visível e contraste adequado nos níveis de cor.
+
+## Performance
+
+O heatmap renderiza 365 dias em uma única grade de `<div>`s; há um teste que
+verifica o render em < 100 ms (requisito não-funcional). O gráfico Recharts é
+carregado via `next/dynamic` (code-split) para não inflar o bundle inicial.
+
+## Autenticação
+
+Auth.js (NextAuth v5) com provider **credentials** (senha via bcrypt). As rotas
+`/habits` e `/dashboard` são protegidas pelo `middleware.ts`; sem sessão,
+redireciona para `/login`. Registro e login também disponíveis na própria tela
+de login. Todas as queries filtram por `userId` (isolamento por usuário).
+
+Para produção, defina um `AUTH_SECRET` forte (ver `.env.example`).
+
+## Datas
+
+Todas as datas são tratadas como **dia local** (chave `yyyy-MM-dd`), nunca UTC
+puro, para evitar bug de virada de dia. Ver `lib/dates.ts`.
+
+## Roadmap
+
+- [x] Etapa 0 — Setup Next.js + TS + Tailwind + Prisma + SQLite, lint, estrutura
+- [x] Etapa 1 — Schema Prisma + seed com dados de exemplo realistas
+- [x] Etapa 2 — CRUD de hábitos (UI + Server Actions)
+- [x] Etapa 3 — Registro diário (marcar/editar log de um dia)
+- [x] Etapa 4 — Componente HabitHeatmap (SVG/divs) + tooltip + legenda
+- [x] Etapa 5 — Página individual do hábito (heatmap + estatísticas de streak)
+- [x] Etapa 6 — Dashboard agregado (todos os hábitos)
+- [x] Etapa 7 — Autenticação (Auth.js) + isolamento por usuário
+- [x] Etapa 8 — Responsividade, acessibilidade, testes, README
+
+## Testes
+
+```bash
+npm run test        # Vitest (unit + integração contra o SQLite local)
+```
+
+Cobrem: schemas Zod, datas (dia local), intensidade e grade do heatmap,
+estatísticas (streaks/taxa), agregação do dashboard, upsert de log (integração
+real no banco) e render/acessibilidade/performance do heatmap.
+
+## Migrar para Postgres
+
+1. Troque em `prisma/schema.prisma`: `provider = "postgresql"` no `datasource`.
+2. Ajuste `DATABASE_URL` para o Postgres.
+3. SQLite não tem `enum`; se quiser, converta `targetFrequency`/string de volta
+   para `enum` no Postgres.
+4. `npx prisma migrate dev`.

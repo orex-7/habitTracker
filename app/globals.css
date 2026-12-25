@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+/* Barra de rolagem do heatmap: fina e afastada dos quadradinhos. */
+.heatmap-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #333338 transparent;
+}
+
+.heatmap-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+
+.heatmap-scroll::-webkit-scrollbar-thumb {
+  background-color: #333338;
+  border-radius: 9999px;
+}
+
+.heatmap-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  /* cria um respiro entre a base dos quadradinhos e a barra */
+  margin-top: 8px;
+}
