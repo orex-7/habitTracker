@@ -66,7 +66,7 @@ O app usa **PostgreSQL** (SQLite não persiste no filesystem efêmero).
    Production e Deploy previews:
    - `DATABASE_URL` — URL *pooled* (SSL, ex.: `?sslmode=require`)
    - `DIRECT_URL` — URL *direta* (sem o `-pooler`), usada pelas migrations
-   - `AUTH_SECRET` — segredo forte: `openssl rand -base64 32`
+   - `AUTH_SECRET` — segredo forte aleatório (base64, 32 bytes)
    - `AUTH_TRUST_HOST` — `true`
 4. **Migrations**: o comando de build do `netlify.toml` já roda
    `prisma migrate deploy` antes do `next build`, aplicando o schema
@@ -99,14 +99,17 @@ app/(auth)/login        login e registro (Auth.js)
 app/(app)/habits        lista e CRUD de hábitos
 app/(app)/habits/[id]   heatmap individual + estatísticas
 app/(app)/dashboard     heatmap agregado de todos os hábitos
+app/(app)/calendar      calendário de eventos/compromissos (mês)
 app/api/auth/[...nextauth]  handler do Auth.js
 components/heatmap      HabitHeatmap, HeatmapCell, HeatmapLegend, LogModal
 components/habits       HabitForm, HabitCard, HabitStats, MonthlyChart
+components/calendar     MonthCalendar, CalendarCell, EventModal, MonthNav
 auth.ts / auth.config.ts    Auth.js (credenciais + config edge)
 middleware.ts           protege as rotas do app
 lib/db.ts               cliente Prisma (singleton)
 lib/dates.ts            helpers de data (dia local, semana, range 12 meses)
 lib/heatmap.ts          intensidade e agrupamento por semana
+lib/calendar.ts         expansão de recorrência e grade do mês
 lib/stats.ts            streaks, taxa de conclusão, série mensal
 lib/aggregate.ts        agregação de vários hábitos (dashboard)
 lib/schemas.ts          schemas Zod
@@ -115,7 +118,8 @@ prisma/seed.ts          seed de exemplo
 ```
 
 O seed cria o usuário `demo@habitos.dev` / `demo12345` e 3 hábitos (Ler,
-Beber água, Meditar) com ~400 dias de logs variados.
+Beber água, Meditar) com ~400 dias de logs variados, além de 3 eventos de
+exemplo no calendário (avulso, semanal e mensal).
 
 ## Funcionalidades
 
@@ -125,6 +129,11 @@ Beber água, Meditar) com ~400 dias de logs variados.
   tooltip, legenda de intensidade, destaque do dia atual e clique para editar.
 - **Estatísticas**: streak atual, maior streak, taxa de conclusão, dias ativos e
   gráfico de conclusão por mês (Recharts, carregado sob demanda).
+- **Calendário** (`/calendar`): eventos/compromissos livres (independentes dos
+  hábitos), com **visões de mês e semana** (alternáveis), criação/edição por
+  modal e recorrência (nenhuma, diária, semanal, mensal) com término opcional.
+  Hora opcional (minutos desde a meia-noite, sem bugs de fuso). Sem lembretes.
+  Editar/excluir afeta toda a série.
 - **Mobile-first**: heatmap com rolagem horizontal e grids responsivos.
 - **Acessibilidade**: `aria-label` por dia (data + valor/meta), `aria-current`
   no dia atual, foco visível e contraste adequado nos níveis de cor.
@@ -138,9 +147,9 @@ carregado via `next/dynamic` (code-split) para não inflar o bundle inicial.
 ## Autenticação
 
 Auth.js (NextAuth v5) com provider **credentials** (senha via bcrypt). As rotas
-`/habits` e `/dashboard` são protegidas pelo `middleware.ts`; sem sessão,
-redireciona para `/login`. Registro e login também disponíveis na própria tela
-de login. Todas as queries filtram por `userId` (isolamento por usuário).
+`/habits`, `/dashboard` e `/calendar` são protegidas pelo `middleware.ts`; sem
+sessão, redireciona para `/login`. Registro e login também disponíveis na própria
+tela de login. Todas as queries filtram por `userId` (isolamento por usuário).
 
 Para produção, defina um `AUTH_SECRET` forte (ver `.env.example`).
 
@@ -160,6 +169,7 @@ puro, para evitar bug de virada de dia. Ver `lib/dates.ts`.
 - [x] Etapa 6 — Dashboard agregado (todos os hábitos)
 - [x] Etapa 7 — Autenticação (Auth.js) + isolamento por usuário
 - [x] Etapa 8 — Responsividade, acessibilidade, testes, README
+- [x] Etapa 9 — Calendário de eventos com recorrência (visão de mês)
 
 ## Testes
 
@@ -169,7 +179,9 @@ npm run test        # Vitest (unit + integração contra o SQLite local)
 
 Cobrem: schemas Zod, datas (dia local), intensidade e grade do heatmap,
 estatísticas (streaks/taxa), agregação do dashboard, upsert de log (integração
-real no banco) e render/acessibilidade/performance do heatmap.
+real no banco) e render/acessibilidade/performance do heatmap. Também cobrem o
+calendário: expansão de recorrência e grade do mês (`lib/calendar.test.ts`),
+`CalendarCell`/`EventModal` (componentes) e ações de evento (integração no banco).
 
 ## Migrar para Postgres
 

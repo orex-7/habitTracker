@@ -16,6 +16,9 @@ model User {
   passwordHash String?
   createdAt    DateTime  @default(now())
   habits       Habit[]
+  events       ScheduledEvent[]
+  decks        Deck[]
+  reviews      ReviewLog[]
   accounts     Account[]
   sessions     Session[]
 }
@@ -47,6 +50,145 @@ model HabitLog {
 
   @@unique([habitId, date])
   @@index([habitId, date])
+}
+
+// Evento/compromisso livre (independente dos hábitos). Suporta recorrência
+// com regra ancorada na série (sem materializar ocorrências no banco).
+model ScheduledEvent {
+  id           String    @id @default(cuid())
+  userId       String
+  title        String
+  description  String?
+  color        String    @default("#1c7ed6")
+  // Dia-âncora da série, meia-noite UTC (mesma base de HabitLog.date).
+  startDate    DateTime
+  // Hora em minutos desde a meia-noite (0..1439); null = dia inteiro.
+  startMinutes Int?
+  endMinutes   Int?
+  // Recorrência: "none" | "daily" | "weekly" | "monthly" (validado via Zod).
+  frequency    String    @default("none")
+  // Fim da recorrência (inclusive), meia-noite UTC; null = sem fim.
+  repeatUntil  DateTime?
+  // Tipo: "event" (evento livre) | "study" (bloco de estudo) — validado via Zod.
+  kind         String    @default("event")
+  // Deck vinculado (opcional) quando kind="study"; null = estudo livre.
+  deckId       String?
+  // Dia local (meia-noite UTC) em que o bloco foi concluído; null = pendente.
+  doneAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deck         Deck?     @relation(fields: [deckId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startDate])
+  @@index([userId, kind])
+}
+
+// Baralho de flashcards (repetição espaçada estilo Anki).
+model Deck {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  color       String   @default("#1c7ed6")
+  // Limite diário de cards novos introduzidos (0 = ilimitado).
+  newPerDay     Int      @default(20)
+  // Limite diário de revisões (0 = ilimitado).
+  reviewsPerDay Int      @default(200)
+  // Nº de lapses a partir do qual um card é marcado como "leech" (sem suspensão).
+  leechThreshold Int    @default(8)
+  // Agendador do deck: "sm2" (padrão) ou "fsrs" (validado via Zod).
+  scheduler      String @default("sm2")
+  createdAt   DateTime @default(now())
+  archivedAt  DateTime?
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards       Card[]
+  notes       Note[]
+  blocks      ScheduledEvent[]
+
+  @@index([userId])
+}
+
+// Nota (como no Anki): fonte única de conteúdo que gera 1..N Cards.
+// type ∈ {basic, basic_reversed, cloze} (validado via Zod).
+// fields: { front, back } (basic/reversed) ou { text } (cloze).
+model Note {
+  id        String   @id @default(cuid())
+  deckId    String
+  type      String   @default("basic")
+  fields    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deck      Deck     @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  cards     Card[]
+
+  @@index([deckId])
+}
+
+// Cartão de um deck. Guarda o estado SRS (SM-2 simplificado).
+// front/back são o snapshot renderizado da Note (mantidos para leitura direta);
+// noteId + ordinal identificam a origem e a posição dentro da Note.
+model Card {
+  id        String    @id @default(cuid())
+  deckId    String
+  noteId    String
+  // Posição do cartão dentro da Note (0 = primeiro gerado).
+  ordinal   Int       @default(0)
+  front     String
+  back      String
+  createdAt DateTime  @default(now())
+  // Estado SRS — string validada via Zod: new | learning | review.
+  state        String   @default("new")
+  // Próximo vencimento, meia-noite UTC (mesma base de HabitLog.date).
+  dueDate      DateTime @default(now())
+  // Intervalo em dias (estado review).
+  interval     Int      @default(0)
+  // Fator de facilidade (ease factor), mínimo 1.3.
+  ease         Float    @default(2.5)
+  reps         Int      @default(0)
+  lapses       Int      @default(0)
+  // Índice do passo de aprendizado atual.
+  learningStep Int      @default(0)
+  // Vencimento por timestamp absoluto (UTC) enquanto state='learning' (null fora disso).
+  learningDueAt DateTime?
+  // Parâmetros FSRS (usados apenas quando o deck usa scheduler='fsrs').
+  stability    Float?
+  difficulty   Float?
+  lastReviewAt DateTime?
+  updatedAt    DateTime @updatedAt
+  deck         Deck     @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  note         Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  reviews      ReviewLog[]
+
+  @@index([deckId, dueDate])
+  @@index([deckId, learningDueAt])
+  @@index([noteId, ordinal])
+  @@index([state])
+}
+
+// Registro imutável de cada revisão, para estatísticas e histórico.
+model ReviewLog {
+  id           String   @id @default(cuid())
+  cardId       String
+  userId       String
+  // Dia local (meia-noite UTC) da revisão.
+  day          DateTime
+  // again | hard | good | easy (validado via Zod).
+  rating       String
+  prevState    String
+  nextState    String
+  prevInterval Int
+  nextInterval Int
+  ease         Float
+  // Dados para otimização FSRS (null em decks SM-2).
+  elapsedDays   Float?
+  scheduledDays Float?
+  createdAt    DateTime @default(now())
+  card         Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, day])
+  @@index([cardId])
 }
 
 // Modelos exigidos pelo Auth.js (adapter Prisma)

@@ -26,7 +26,7 @@ export function HabitCard({ habit }: { habit: HabitCardData }) {
 
   return (
     <div
-      className={`flex items-center justify-between gap-4 rounded-lg border border-ink-700 bg-ink-850 p-4 ${
+      className={`flex flex-col gap-3 rounded-lg border border-ink-700 bg-ink-850 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
         archived ? 'opacity-50' : ''
       }`}
     >
@@ -52,16 +52,16 @@ export function HabitCard({ habit }: { habit: HabitCardData }) {
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm sm:shrink-0">
         <Link
           href={`/habits/${habit.id}`}
-          className="rounded border border-ink-600 px-2 py-1 text-ink-100 hover:bg-ink-800"
+          className="flex-1 rounded border border-ink-600 px-3 py-2 text-center text-ink-100 hover:bg-ink-800 sm:flex-none sm:px-2 sm:py-1"
         >
           Ver
         </Link>
         <Link
           href={`/habits/${habit.id}/edit`}
-          className="rounded border border-ink-600 px-2 py-1 text-ink-100 hover:bg-ink-800"
+          className="flex-1 rounded border border-ink-600 px-3 py-2 text-center text-ink-100 hover:bg-ink-800 sm:flex-none sm:px-2 sm:py-1"
         >
           Editar
         </Link>
@@ -69,7 +69,7 @@ export function HabitCard({ habit }: { habit: HabitCardData }) {
           type="button"
           disabled={pending}
           onClick={() => startTransition(() => void setArchived(habit.id, !archived))}
-          className="rounded border border-ink-600 px-2 py-1 text-ink-100 hover:bg-ink-800 disabled:opacity-50"
+          className="flex-1 rounded border border-ink-600 px-3 py-2 text-ink-100 hover:bg-ink-800 disabled:opacity-50 sm:flex-none sm:px-2 sm:py-1"
         >
           {archived ? 'Reativar' : 'Arquivar'}
         </button>
@@ -81,7 +81,7 @@ export function HabitCard({ habit }: { habit: HabitCardData }) {
               startTransition(() => void deleteHabit(habit.id));
             }
           }}
-          className="rounded border border-red-900 px-2 py-1 text-red-400 hover:bg-red-950 disabled:opacity-50"
+          className="flex-1 rounded border border-red-900 px-3 py-2 text-red-400 hover:bg-red-950 disabled:opacity-50 sm:flex-none sm:px-2 sm:py-1"
         >
           Excluir
         </button>

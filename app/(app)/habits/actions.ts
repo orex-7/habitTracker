@@ -84,12 +84,10 @@ export async function setArchived(habitId: string, archived: boolean): Promise<v
     data: { archivedAt: archived ? new Date() : null },
   });
   revalidatePath('/habits');
-  revalidatePath('/dashboard');
 }
 
 export async function deleteHabit(habitId: string): Promise<void> {
   const userId = await getCurrentUserId();
   await prisma.habit.deleteMany({ where: { id: habitId, userId } });
   revalidatePath('/habits');
-  revalidatePath('/dashboard');
 }

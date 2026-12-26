@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Hábitos',
-  description: 'Acompanhe seus hábitos diários em um heatmap estilo GitHub.',
+  title: 'Constância',
+  description: 'Acompanhe hábitos, estudo e rotina em um heatmap estilo GitHub.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

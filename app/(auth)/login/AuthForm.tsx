@@ -28,7 +28,7 @@ export function AuthForm() {
       <h1 className="mb-1 text-xl font-semibold">
         {mode === 'login' ? 'Entrar' : 'Criar conta'}
       </h1>
-      <p className="mb-4 text-sm text-ink-400">Heatmap de Hábitos</p>
+      <p className="mb-4 text-sm text-ink-400">Constância</p>
 
       <form action={formAction} className="flex flex-col gap-3">
         {mode === 'register' && (

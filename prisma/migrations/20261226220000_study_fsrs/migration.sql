@@ -1,0 +1,11 @@
+-- AlterTable
+ALTER TABLE "Deck" ADD COLUMN "scheduler" TEXT NOT NULL DEFAULT 'sm2';
+
+-- AlterTable
+ALTER TABLE "Card" ADD COLUMN "stability" DOUBLE PRECISION;
+ALTER TABLE "Card" ADD COLUMN "difficulty" DOUBLE PRECISION;
+ALTER TABLE "Card" ADD COLUMN "lastReviewAt" TIMESTAMP(3);
+
+-- AlterTable
+ALTER TABLE "ReviewLog" ADD COLUMN "elapsedDays" DOUBLE PRECISION;
+ALTER TABLE "ReviewLog" ADD COLUMN "scheduledDays" DOUBLE PRECISION;

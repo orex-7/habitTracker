@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Deck" ADD COLUMN "leechThreshold" INTEGER NOT NULL DEFAULT 8;

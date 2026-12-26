@@ -50,7 +50,7 @@ export async function upsertLog(input: unknown): Promise<LogActionResult> {
   }
 
   revalidatePath(`/habits/${ownedId}`);
-  revalidatePath('/dashboard');
+  revalidatePath('/habits');
   return { ok: true };
 }
 
@@ -64,6 +64,6 @@ export async function deleteLog(habitId: string, day: string): Promise<LogAction
 
   await prisma.habitLog.deleteMany({ where: { habitId: ownedId, date: localDayToDate(day) } });
   revalidatePath(`/habits/${ownedId}`);
-  revalidatePath('/dashboard');
+  revalidatePath('/habits');
   return { ok: true };
 }

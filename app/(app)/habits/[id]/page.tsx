@@ -41,13 +41,13 @@ export default async function HabitDetailPage({ params }: { params: { id: string
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <Link href="/habits" className="text-sm text-ink-400 hover:text-ink-100">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Link href="/habits" className="shrink-0 text-sm text-ink-400 hover:text-ink-100">
           ← Hábitos
         </Link>
-        <h1 className="flex items-center gap-2 text-xl font-semibold">
+        <h1 className="flex min-w-0 flex-wrap items-center gap-2 text-xl font-semibold">
           <span aria-hidden>{habit.icon ?? '●'}</span>
-          {habit.name}
+          <span className="break-words">{habit.name}</span>
         </h1>
       </div>
 

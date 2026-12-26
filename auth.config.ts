@@ -15,7 +15,7 @@ export const authConfig = {
   callbacks: {
     authorized({ auth, request }) {
       const isLoggedIn = Boolean(auth?.user);
-      const isAppRoute = /^\/(habits|dashboard)/.test(request.nextUrl.pathname);
+      const isAppRoute = /^\/(habits|calendar|study)/.test(request.nextUrl.pathname);
       if (isAppRoute) return isLoggedIn;
       return true;
     },
